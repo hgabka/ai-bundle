@@ -31,7 +31,7 @@ final class OpenAiClient extends AbstractClient
 
         $messages = '' === $request->system ? [] : [['role' => 'system', 'content' => $request->system]];
         $messages[] = ['role' => 'user', 'content' => $content];
-        $body = ['model' => $this->options['model'] ?? '', 'messages' => $messages];
+        $body = ['model' => $request->model ?? $this->options['model'] ?? '', 'messages' => $messages];
         if ($request->json) {
             $body['response_format'] = ['type' => 'json_object'];
         }

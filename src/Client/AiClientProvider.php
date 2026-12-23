@@ -36,6 +36,14 @@ final class AiClientProvider
         return array_filter($this->clients, static fn (AiClientInterface $client): bool => $client->isConfigured());
     }
 
+    /**
+     * @return array<string, AiClientInterface> the ones without a key too
+     */
+    public function registered(): array
+    {
+        return $this->clients;
+    }
+
     public function has(string $name): bool
     {
         return isset($this->clients[$name]) && $this->clients[$name]->isConfigured();

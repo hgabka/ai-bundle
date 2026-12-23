@@ -26,14 +26,14 @@ final class ClaudeClient extends AbstractClient
 
     public function complete(AiRequest $request): string
     {
-        $content = array_map(static fn (AiImage $image): array => [
+        $images = array_map(static fn (AiImage $image): array => [
             'type' => 'image',
             'source' => ['type' => 'base64', 'media_type' => $image->mimeType, 'data' => base64_encode($image->data)],
         ], $request->images);
-        $content[] = ['type' => 'text', 'text' => $request->prompt];
+        $content = [] === $images ? $request->prompt : [...$images, ['type' => 'text', 'text' => $request->prompt]];
 
         $body = [
-            'model' => $this->options['model'] ?? self::DEFAULT_MODEL,
+            'model' => $request->model ?? $this->options['model'] ?? self::DEFAULT_MODEL,
             'max_tokens' => (int) ($this->options['max_tokens'] ?? 8192),
             'messages' => [['role' => 'user', 'content' => $content]],
         ];
