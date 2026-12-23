@@ -3,6 +3,7 @@
 namespace Hgabka\AiBundle\Client;
 
 use Hgabka\AiBundle\Exception\AiException;
+use Hgabka\AiBundle\Exception\AiFailure;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
@@ -55,7 +56,7 @@ final class AiClientProvider
     public function get(string $name): AiClientInterface
     {
         if (!$this->has($name)) {
-            throw new AiException(sprintf('The AI client "%s" is not configured. Usable: %s.', $name, implode(', ', array_keys($this->all())) ?: 'none'));
+            throw new AiException(sprintf('The AI client "%s" is not configured. Usable: %s.', $name, implode(', ', array_keys($this->all())) ?: 'none'), reason: AiFailure::NotConfigured);
         }
 
         return $this->clients[$name];

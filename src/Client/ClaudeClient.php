@@ -3,10 +3,12 @@
 namespace Hgabka\AiBundle\Client;
 
 use Hgabka\AiBundle\Exception\AiException;
+use Hgabka\AiBundle\Exception\AiFailure;
 
 /**
  * Claude (Anthropic Messages API). Own option: max_tokens. No sampling parameters are sent: the API of version
- * 2026-10-21 rejects them. There is no JSON switch, the prompt asks for it.
+ * 2026-10-21 rejects them. There is no JSON switch: give a schema, or ask for it in the prompt. Files: pdf and
+ * plain text.
  */
 final class ClaudeClient extends AbstractClient
 {
@@ -30,7 +32,9 @@ final class ClaudeClient extends AbstractClient
             'type' => 'image',
             'source' => ['type' => 'base64', 'media_type' => $image->mimeType, 'data' => base64_encode($image->data)],
         ], $request->images);
-        $content = [] === $images ? $request->prompt : [...$images, ['type' => 'text', 'text' => $request->prompt]];
+        $attached = [...array_map($this->document(...), $request->files), ...$images];
+        $text = '' === $request->prompt ? [] : [['type' => 'text', 'text' => $request->prompt]];
+        $content = [] === $attached ? $request->prompt : [...$attached, ...$text];
 
         $body = [
             'model' => $request->model ?? $this->options['model'] ?? self::DEFAULT_MODEL,
@@ -39,6 +43,9 @@ final class ClaudeClient extends AbstractClient
         ];
         if ('' !== $request->system) {
             $body['system'] = $request->system;
+        }
+        if (null !== $request->schema) {
+            $body['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $request->schema]];
         }
 
         $data = $this->post(
@@ -49,10 +56,14 @@ final class ClaudeClient extends AbstractClient
 
         $stop = $data['stop_reason'] ?? null;
         if ('refusal' === $stop) {
-            throw new AiException('Claude refused to answer.');
+            throw new AiException('Claude refused to answer.', reason: AiFailure::Refused);
         }
         if ('max_tokens' === $stop) {
             throw new AiException('The answer of Claude was cut off: raise "max_tokens" or send less at once.');
+        }
+
+        if ('schema_enforcement_failed' === $stop) {
+            throw new AiException('The answer of Claude does not follow the schema.');
         }
 
         $text = '';
@@ -66,5 +77,21 @@ final class ClaudeClient extends AbstractClient
         }
 
         return $text;
+    }
+
+    /**
+     * @throws AiException
+     *
+     * @return array<string, mixed>
+     */
+    private function document(AiFile $file): array
+    {
+        $source = match ($file->mimeType) {
+            'application/pdf' => ['type' => 'base64', 'media_type' => $file->mimeType, 'data' => base64_encode($file->data)],
+            'text/plain' => ['type' => 'text', 'media_type' => $file->mimeType, 'data' => $file->data],
+            default => throw new AiException(sprintf('Claude takes pdf and plain text files, not "%s".', $file->filename), reason: AiFailure::Unsupported),
+        };
+
+        return ['type' => 'document', 'source' => $source, 'title' => $file->filename];
     }
 }
