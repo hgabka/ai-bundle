@@ -40,8 +40,9 @@ hgabka_ai:
 | `api_key` | mind | kötelező; ha a környezeti változó üres, a kliens nem használható (nem hiba) |
 | `model` | mind | Claude: alapból `claude-haiku-5-5`; OpenAI: kötelező, képekhez képet fogadó modell |
 | `max_tokens` | Claude | a válasz legnagyobb hossza (alapból 8192) |
-| `base_url` | mind | proxy vagy kompatibilis szolgáltatás címe |
-| `timeout` | mind | másodperc (alapból 120) |
+| `base_url` | mind | proxy vagy kompatibilis szolgáltatás címe (OpenAI-nál egy végpont teljes címe is lehet) |
+| `timeout` | mind | másodperc adat nélkül (alapból 120) |
+| `max_duration` | mind | a teljes kérés felső korlátja másodpercben |
 
 Csak a megadott kliensek léteznek. A `default_client` nélkül, vagy ha az nem használható, az alapértelmezett az első használható.
 
@@ -68,6 +69,36 @@ $request = new AiRequest(
 );
 ```
 
+### Dokumentumok és sémás válasz
+
+```php
+use Hgabka\AiBundle\Client\AiFile;
+
+$answer = $client->complete(new AiRequest(
+    prompt: $adText,
+    system: 'Értékeld a csatolt önéletrajzot a hirdetés alapján.',
+    files: [new AiFile($bytes, 'application/pdf', 'cv.pdf')],
+    schema: [                                  // a válasz JSON sémája, a szolgáltató be is tartatja
+        'type' => 'object',
+        'properties' => ['score' => ['type' => 'string']],
+        'required' => ['score'],
+        'additionalProperties' => false,
+    ],
+));
+```
+
+| | OpenAI | Claude |
+|---|---|---|
+| PDF | igen | igen |
+| Word, PowerPoint | igen | nem (`AiFailure::Unsupported`) |
+| sima szöveg | igen | igen |
+
+Az OpenAI a fájlos kéréseket a Responses API-ra küldi, a többit a Chat Completionsre (ezt ismerik a kompatibilis szolgáltatások is).
+
+### Hibák
+
+Az `AiException::$reason` (`AiFailure`) mondja meg, mi történt, ebből dönthető el, érdemes-e újrapróbálni: `NotConfigured`, `Unreachable`, `Rejected`, `Refused`, `Unsupported`, `BadAnswer`. A `detail` a szolgáltató saját üzenete, az `errorCode` a hibakódja, a `getCode()` a HTTP státusz.
+
 - **`AiClientProvider`:** `get($név)`, `getDefault()`, `forTask($választott)`, `all()` (a használhatók), `registered()` (mind).
 - **Hibák:** `AiException` (nem elérhető, hibakód, elutasított, levágott vagy üres válasz).
 - **Saját kliens:** az `AiClientInterface` megvalósítása, automatikusan bekerül, és fordítónak is választható.
@@ -81,3 +112,10 @@ A javaslat a mezőbe kerül, menteni a szerkesztőnek kell. Feltételei: a kép 
 ## Költség
 
 A szolgáltatók token alapján számláznak, minden javaslat és fordítás egy kérés (vagy több, hosszú szövegnél).
+
+## Változások
+
+### 8.1.0
+- Dokumentumok (`AiFile`) és sémás válasz (`AiRequest::$schema`), `max_duration` beállítás.
+- Az `AiException` megmondja az okot (`reason`, `detail`, `errorCode`).
+- A hibamezőt tartalmazó sikeres válasz és az OpenAI elutasítása is kivétel.

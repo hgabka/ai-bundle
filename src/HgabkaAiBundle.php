@@ -94,6 +94,7 @@ class HgabkaAiBundle extends AbstractBundle
     private function addCommon(NodeBuilder $client): void
     {
         $client->scalarNode('base_url')->info('Another address of the service (a proxy, a compatible service)');
-        $client->floatNode('timeout')->min(1);
+        $client->floatNode('timeout')->min(1)->info('Seconds without data before giving up');
+        $client->floatNode('max_duration')->min(1)->info('Seconds the whole request may take');
     }
 }
