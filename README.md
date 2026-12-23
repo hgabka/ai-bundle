@@ -1,6 +1,6 @@
 # hgabka/ai-bundle
 
-Nyelvi modell kliensek (Claude, OpenAI) Symfonyhoz és a hgabka bundle-ökhöz. Szöveg és kép is küldhető.
+Nyelvi modell kliensek (Claude, OpenAI) Symfonyhoz és a hgabka bundle-ökhöz. Szöveg, kép és dokumentum is küldhető, a válasz JSON sémához köthető.
 
 | Ki használja | Mire |
 |---|---|
@@ -50,6 +50,15 @@ A feladatok (`tasks`) kliensválasztása ennél szigorúbb: ha egy feladathoz me
 
 ## Használat
 
+Az `AiClientProvider`-től kérhető kliens:
+
+| Metódus | Mit ad |
+|---|---|
+| `getDefault()` | a `default_client`, különben az első használható; `null`, ha nincs ilyen |
+| `get('openai')` | a megnevezett klienst; `AiException`, ha nem használható |
+| `forTask($beallitas)` | egy feladat kliensét: a megadottat, ha van megadva (mást nem tesz a helyére), különben az alapértelmezettet |
+| `all()`, `registered()` | a használható, illetve az összes beállított klienst |
+
 ```php
 public function __construct(private AiClientProvider $ai) {}
 
@@ -97,11 +106,20 @@ Az OpenAI a fájlos kéréseket a Responses API-ra küldi, a többit a Chat Comp
 
 ### Hibák
 
-Az `AiException::$reason` (`AiFailure`) mondja meg, mi történt, ebből dönthető el, érdemes-e újrapróbálni: `NotConfigured`, `Unreachable`, `Rejected`, `Refused`, `Unsupported`, `BadAnswer`. A `detail` a szolgáltató saját üzenete, az `errorCode` a hibakódja, a `getCode()` a HTTP státusz.
+Minden hiba `AiException`. A `reason` (`AiFailure`) mondja meg, mi történt, a `detail` a szolgáltató saját üzenete, az `errorCode` a hibakódja, a `getCode()` a HTTP státusz (csak `Rejected` esetén).
 
-- **`AiClientProvider`:** `get($név)`, `getDefault()`, `forTask($választott)`, `all()` (a használhatók), `registered()` (mind).
-- **Hibák:** `AiException` (nem elérhető, hibakód, elutasított, levágott vagy üres válasz).
-- **Saját kliens:** az `AiClientInterface` megvalósítása, automatikusan bekerül, és fordítónak is választható.
+| `AiFailure` | Jelentése | Újrapróbálni? |
+|---|---|---|
+| `NotConfigured` | nincs kulccsal rendelkező kliens | a beállítás után |
+| `Unreachable` | a kérés nem jutott el | igen |
+| `Rejected` | a szolgáltató hibát adott | a státusztól függ: 429 és 5xx átmeneti, 400, 413, 415, 422 jellemzően a kérés hibája |
+| `Refused` | a modell nem akart válaszolni | nem |
+| `Unsupported` | a kliens nem küld ilyen fájlt | nem |
+| `BadAnswer` | levágott, üres vagy olvashatatlan válasz | megpróbálható |
+
+### Saját kliens
+
+Az `AiClientInterface` megvalósítása, automatikusan bekerül, és fordítónak is választható.
 
 ## Alt szöveg javaslat
 
