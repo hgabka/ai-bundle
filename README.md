@@ -12,6 +12,14 @@ A fordítószolgáltatások (DeepL, Google) nem nyelvi modellek, ezért nem itt 
 
 ## Telepítés
 
+Önállóan is használható: PHP 8.4 és Symfony 7.3 vagy 8 kell hozzá, más hgabka csomag nem (a `media-bundle` csak az alt szöveg javaslathoz). A csomag a GitHubról települ, ezért a projekt `composer.json`-jában meg kell adni a tárolót:
+
+```json
+"repositories": [
+    { "type": "vcs", "url": "https://github.com/hgabka/ai-bundle.git", "no-api": true }
+]
+```
+
 ```bash
 composer require hgabka/ai-bundle
 ```
